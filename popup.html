@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Get Authorization Header</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main>
+      <section class="header-section">
+        <div class="controls-row">
+          <button id="refreshBtn" title="Get token from current active tab">
+            Refresh
+          </button>
+          <button id="copyBtn" disabled title="Copy header to clipboard">
+            Copy
+          </button>
+          <label class="bearer-label">
+            <input type="checkbox" id="includeBearer" />
+            Bearer
+          </label>
+        </div>
+
+        <div class="domain-section">
+          <label for="domainInput">Captured from:</label>
+          <input
+            type="text"
+            id="domainInput"
+            readonly
+            placeholder="No domain captured yet"
+          />
+        </div>
+
+        <div class="meta">
+          <span id="timestamp"></span>
+          <span id="status"></span>
+        </div>
+        <pre id="header">No header captured yet</pre>
+      </section>
+    </main>
+
+    <footer>
+      <small>v1.0.0 | nhlua - Netcompany</small>
+    </footer>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

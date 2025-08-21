@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Authorization Header",
+  "version": "1.0.0",
+  "description": "Fetch and copy Authorization headers from website requests.",
+  "permissions": ["storage", "webRequest", "clipboardWrite", "activeTab"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Authorization Header",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "48": "icons/icon48.png",
+      "64": "icons/icon64.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "48": "icons/icon48.png",
+    "64": "icons/icon64.png",
+    "128": "icons/icon128.png"
+  }
+}
