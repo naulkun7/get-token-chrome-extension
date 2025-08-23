@@ -6,11 +6,11 @@
   "permissions": ["storage", "webRequest", "clipboardWrite", "activeTab"],
   "host_permissions": ["<all_urls>"],
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "bg/background.js"
   },
   "action": {
     "default_title": "Authorization Header",
-    "default_popup": "popup.html",
+    "default_popup": "popup/popup.html",
     "default_icon": {
       "48": "icons/icon48.png",
       "64": "icons/icon64.png",
