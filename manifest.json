@@ -1,25 +1,31 @@
 {
   "manifest_version": 3,
-  "name": "Authorization Header",
+  "name": "Get Bearer Token",
   "version": "1.0.0",
   "description": "Fetch and copy Authorization headers from website requests.",
-  "permissions": ["storage", "webRequest", "clipboardWrite", "activeTab"],
+  "permissions": [
+    "storage",
+    "webRequest",
+    "clipboardWrite",
+    "activeTab",
+    "tabs"
+  ],
   "host_permissions": ["<all_urls>"],
   "background": {
-    "service_worker": "bg/background.js"
+    "service_worker": "/bg/background.js"
   },
   "action": {
-    "default_title": "Authorization Header",
+    "default_title": "Get Bearer Token",
     "default_popup": "popup/popup.html",
     "default_icon": {
-      "48": "icons/icon48.png",
-      "64": "icons/icon64.png",
-      "128": "icons/icon128.png"
+      "32": "icons/key_icon_32.png",
+      "48": "icons/key_icon_48.png",
+      "128": "icons/key_icon_128.png"
     }
   },
   "icons": {
-    "48": "icons/icon48.png",
-    "64": "icons/icon64.png",
-    "128": "icons/icon128.png"
+    "32": "icons/key_icon_32.png",
+    "48": "icons/key_icon_48.png",
+    "128": "icons/key_icon_128.png"
   }
 }

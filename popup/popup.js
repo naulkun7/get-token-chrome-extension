@@ -12,6 +12,25 @@ const statusEl = document.getElementById("status");
 let currentHeader = null;
 let currentDomain = null;
 let isListening = false;
+let statusTimeout = null;
+let copyTimeout = null;
+
+// Use centralized debug logging
+function log(level, message, ...args) {
+  debugLog(level, "Popup", message, ...args);
+}
+
+// Cleanup function to prevent memory leaks
+function cleanup() {
+  if (statusTimeout) {
+    clearTimeout(statusTimeout);
+    statusTimeout = null;
+  }
+  if (copyTimeout) {
+    clearTimeout(copyTimeout);
+    copyTimeout = null;
+  }
+}
 
 function formatTime(ts) {
   if (!ts) return "";
@@ -41,11 +60,20 @@ function renderTimestamp(ts) {
   timestampEl.textContent = ts ? `Updated: ${formatTime(ts)}` : "";
 }
 
-function setStatus(msg, timeout = 2000) {
+function setStatus(msg, timeout = ExtensionConfig.STATUS_TIMEOUT) {
+  // Clear existing timeout to prevent multiple timeouts
+  if (statusTimeout) {
+    clearTimeout(statusTimeout);
+    statusTimeout = null;
+  }
+
   statusEl.textContent = msg;
   if (timeout) {
-    setTimeout(() => {
-      if (statusEl.textContent === msg) statusEl.textContent = "";
+    statusTimeout = setTimeout(() => {
+      if (statusEl.textContent === msg) {
+        statusEl.textContent = "";
+      }
+      statusTimeout = null;
     }, timeout);
   }
 }
@@ -62,7 +90,7 @@ async function startListening() {
     const res = await sendMessage({ type: "startListening" });
     isListening = res.listening;
   } catch (e) {
-    console.error("Failed to start monitoring:", e);
+    log("error", "Failed to start monitoring:", e);
   }
 }
 
@@ -72,7 +100,7 @@ async function stopListening() {
     const res = await sendMessage({ type: "stopListening" });
     isListening = res.listening;
   } catch (e) {
-    console.error("Failed to stop monitoring:", e);
+    log("error", "Failed to stop monitoring:", e);
   }
 }
 
@@ -87,13 +115,13 @@ async function loadExistingData() {
     renderTimestamp(res?.lastUpdated);
     setStatus("");
   } catch (e) {
-    console.error("Load failed:", e);
+    log("error", "Load failed:", e);
     setStatus("Error loading");
   }
 }
 
 async function refreshHeader() {
-  setStatus("Clearing old data and starting fresh capture...", 0);
+  setStatus("Clearing old data and restarting capture...", 0);
   try {
     // Clear old captured data
     await sendMessage({ type: "clearCapturedData" });
@@ -103,7 +131,7 @@ async function refreshHeader() {
     renderDomain();
     renderTimestamp(null);
 
-    // Start listening for new headers
+    // Restart listening for new headers
     await startListening();
 
     // Show which tab we're now monitoring
@@ -111,12 +139,12 @@ async function refreshHeader() {
       if (tabs.length > 0) {
         const url = new URL(tabs[0].url);
         domainInput.value = `Listening from: ${url.hostname}`;
-        setStatus(`Listening from ${url.hostname}`, 3000);
+        setStatus(`Ready to capture fresh token from ${url.hostname}`, 3000);
       }
     });
   } catch (e) {
-    console.error("Refresh failed:", e);
-    setStatus("Error");
+    log("error", "Refresh failed:", e);
+    setStatus("Error during refresh");
   }
 }
 
@@ -145,12 +173,19 @@ async function copyHeader() {
     copyBtn.classList.add("copy-ok");
     copyBtn.textContent = "Copied!";
     setStatus("Copied");
-    setTimeout(() => {
+
+    // Clear existing copy timeout
+    if (copyTimeout) {
+      clearTimeout(copyTimeout);
+    }
+
+    copyTimeout = setTimeout(() => {
       copyBtn.classList.remove("copy-ok");
       copyBtn.textContent = "Copy";
-    }, 1600);
+      copyTimeout = null;
+    }, ExtensionConfig.COPY_FEEDBACK_TIMEOUT);
   } catch (e) {
-    console.error("Copy failed:", e);
+    log("error", "Copy failed:", e);
     setStatus("Copy failed");
   }
 }
@@ -159,8 +194,9 @@ async function copyHeader() {
 refreshBtn.addEventListener("click", refreshHeader);
 copyBtn.addEventListener("click", copyHeader);
 
-// Handle popup close - stop listening
+// Handle popup close - stop listening and cleanup
 window.addEventListener("beforeunload", () => {
+  cleanup();
   if (isListening) {
     sendMessage({ type: "stopListening" });
   }
@@ -176,16 +212,54 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     renderTimestamp(message.timestamp);
     setStatus("Authorization header captured!", 3000);
     sendResponse({ received: true });
+  } else if (message.type === "pageReloaded") {
+    // Handle page reload notification
+    const url = new URL(message.url);
+    setStatus(
+      `Page reloaded - listening for tokens from ${url.hostname}...`,
+      3000
+    );
+
+    // Don't clear current token immediately - keep it until new one is captured
+    // Only update domain input to show we're listening
+    domainInput.value = `Listening from: ${url.hostname}`;
+
+    sendResponse({ received: true });
+  } else if (message.type === "tabChanged") {
+    // Handle tab change notification
+    const url = new URL(message.url);
+    setStatus(`Switched to ${url.hostname} - listening for tokens...`, 3000);
+
+    // Update domain input to show we're listening to the new tab
+    domainInput.value = `Listening from: ${url.hostname}`;
+
+    sendResponse({ received: true });
   }
 });
 
-// Initial load - load existing data and auto-start listening if no token
+// Initial load - load existing data and auto-start listening
 (async function init() {
   await loadExistingData(); // Load any existing header
 
-  // Auto-start listening if no current token exists
-  if (!currentHeader) {
-    await startListening();
-    setStatus("Listening for authorization headers...", 3000);
-  }
+  // Always start listening when popup opens to capture fresh tokens
+  await startListening();
+
+  // Show which tab we're monitoring
+  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+    if (tabs.length > 0) {
+      const url = new URL(tabs[0].url);
+      const hostname = url.hostname;
+
+      if (currentHeader) {
+        setStatus(`Ready to capture from ${hostname}`, 3000);
+      } else {
+        setStatus(
+          `Listening for authorization headers from ${hostname}...`,
+          3000
+        );
+      }
+    } else {
+      setStatus("Listening for authorization headers...", 3000);
+    }
+  });
 })();
